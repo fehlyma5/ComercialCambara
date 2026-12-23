@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Comercial — Dezembro 2026</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a30;
+      --panel-2: #17213d;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, sans-serif;
+      background: radial-gradient(circle at top left, #152242, var(--bg) 55%);
+      color: var(--text);
+      padding: 20px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; display: grid; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px 22px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    select, input[type="search"], input[type="number"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 0.9rem; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--blue); }
+    .pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .pill {
+      background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; cursor: pointer; transition: 0.15s;
+    }
+    .pill:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+    .pill.active { background: rgba(56, 189, 248, 0.18); color: #fff; border-color: var(--blue); font-weight: 600; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    }
+    .card-title { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.7rem; font-weight: 700; margin: 6px 0; }
+    .kpi-sub { font-size: 0.86rem; color: var(--muted); }
+
+    .bar-wrap { margin-top: 10px; }
+    .bar-header { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 6px; font-weight: 600; }
+    .bar-track {
+      height: 16px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; position: relative;
+    }
+    .bar-fill {
+      height: 100%; width: 0%; border-radius: 999px; transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .daily-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: center; }
+    .sim-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+    input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--blue); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 600;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .badge.bad { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+
+    .chart-list { display: grid; gap: 10px; margin-top: 12px; }
+    .chart-row {
+      display: grid; grid-template-columns: 110px 1fr 125px; gap: 10px; align-items: center;
+      cursor: pointer; padding: 5px 6px; border-radius: 10px; transition: background 0.15s;
+    }
+    .chart-row:hover { background: rgba(255,255,255,0.04); }
+    .chart-name { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chart-val { font-size: 0.85rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; cursor: pointer; user-select: none; }
+    th:hover { color: #fff; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: rgba(255,255,255,0.04); }
+    tr.selected { background: rgba(56, 189, 248, 0.12); }
+    .mini-bar { width: 90px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .mini-fill { height: 100%; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Dashboard Comercial — Dezembro 2026</h1>
+        <div class="subtitle" id="contextSubtitle">Visão consolidada da loja até o Dia 22 • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)</div>
+      </div>
+      <div class="controls">
+        <input type="search" id="searchInput" placeholder="Buscar vendedor..." />
+        <select id="sellerSelect">
+          <option value="ALL">Todos os vendedores (Loja)</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="pills" id="pillsContainer"></div>
+
+    <section class="grid-3" id="goalsGrid"></section>
+
+    <section class="card">
+      <div class="daily-box">
+        <div>
+          <div class="card-title">Contador Diário vs. Meta (1,7M ÷ 24 dias úteis)</div>
+          <div class="kpi-value" id="dailyValue">R$ 54.056,00</div>
+          <div class="kpi-sub" id="dailyMetaLabel">Meta diária: R$ 70.833,00 • Saldo: -R$ 16.777,00</div>
+          <div class="sim-row">
+            <input type="range" id="dailySlider" min="0" max="150000" step="500" value="54056" />
+            <input type="number" id="dailyInput" min="0" max="500000" step="100" value="54056" style="width:130px" />
+          </div>
+        </div>
+        <div>
+          <div class="bar-header">
+            <span id="dailyStatusBadge" class="badge warn">76,3% da meta diária</span>
+            <span id="dailyPctText">76,31%</span>
+          </div>
+          <div class="bar-track" style="height:22px">
+            <div class="bar-fill" id="dailyBar"></div>
+          </div>
+          <div class="kpi-sub" style="margin-top:8px">
+            Simule o valor vendido no dia para testar o impacto frente à referência de R$ 70.833,00.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <div class="card">
+        <div class="card-title">Realizado Selecionado</div>
+        <div class="kpi-value" id="kpiRealizado">R$ 1.081.789,00</div>
+        <div class="kpi-sub" id="kpiMetaInd">Meta individual somada: R$ 1.780.000,00</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Falta para Meta Individual</div>
+        <div class="kpi-value" id="kpiFalta">R$ 698.211,00</div>
+        <div class="kpi-sub" id="kpiRitmo">Ritmo médio: 60,77%</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Venda no Dia 22</div>
+        <div class="kpi-value" id="kpiDia22">R$ 54.056,00</div>
+        <div class="kpi-sub" id="kpiShare">Participação na loja: 100,0%</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">Comparativo Horizontal — Realizado vs. Meta Individual (clique para filtrar)</div>
+      <div class="chart-list" id="chartList"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title" style="margin-bottom:10px">Ranking Completo por Vendedor</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="rank">#</th>
+              <th data-sort="name">Vendedor</th>
+              <th class="num" data-sort="realizado">Realizado</th>
+              <th class="num" data-sort="meta">Meta</th>
+              <th class="num" data-sort="pct">Ritmo</th>
+              <th class="num" data-sort="falta">Falta</th>
+              <th class="num" data-sort="dia22">Dia 22</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DAILY_GOAL = 70833;
+    const STORE_GOALS = [
+      { label: "Meta Mínima", value: 1500000 },
+      { label: "Meta Média", value: 1700000 },
+      { label: "Meta Alvo", value: 2000000 }
+    ];
+
+    const SELLERS = [
+      { name: "Raiellen", realizado: 204995, meta: 225000, dia22: 15400 },
+      { name: "Lucas", realizado: 152967, meta: 225000, dia22: 6500 },
+      { name: "Eduarda", realizado: 149256, meta: 225000, dia22: 6120 },
+      { name: "Raquel", realizado: 114184, meta: 190000, dia22: 5200 },
+      { name: "Jose", realizado: 102262, meta: 190000, dia22: 3200 },
+      { name: "Daniele", realizado: 93366, meta: 190000, dia22: 2040 },
+      { name: "Alysson", realizado: 72421, meta: 80000, dia22: 4800 },
+      { name: "Nayane", realizado: 69746, meta: 135000, dia22: 5700 },
+      { name: "Carla", realizado: 48050, meta: 80000, dia22: 1536 },
+      { name: "Joao", realizado: 46172, meta: 80000, dia22: 2350 },
+      { name: "Sara", realizado: 12848, meta: 80000, dia22: 0 },
+      { name: "Ygor", realizado: 12838, meta: 80000, dia22: 0 },
+      { name: "Arao", realizado: 2684, meta: 80000, dia22: 1210 }
+    ].map((s, i) => ({
+      ...s,
+      rank: i + 1,
+      pct: (s.realizado / s.meta) * 100,
+      falta: Math.max(0, s.meta - s.realizado)
+    }));
+
+    const TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
+    const TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
+    const TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+
+    let selectedSeller = "ALL";
+    let searchTerm = "";
+    let sortKey = "realizado";
+    let sortAsc = false;
+
+    const fmtBRL = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const colorByPct = (p) => p >= 80 ? "var(--green)" : p >= 50 ? "var(--amber)" : "var(--red)";
+
+    function initControls() {
+      const sel = document.getElementById("sellerSelect");
+      const pills = document.getElementById("pillsContainer");
+      pills.innerHTML = `<button class="pill active" data-seller="ALL">Todos (Loja)</button>` +
+        SELLERS.map(s => `<button class="pill" data-seller="${s.name}">${s.name}</button>`).join("");
+
+      SELLERS.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.name;
+        opt.textContent = s.name;
+        sel.appendChild(opt);
+      });
+
+      const setSeller = (name) => {
+        selectedSeller = name;
+        sel.value = name;
+        document.querySelectorAll(".pill").forEach(p => p.classList.toggle("active", p.dataset.seller === name));
+        const currentDaily = name === "ALL" ? TOTAL_DIA22 : SELLERS.find(x => x.name === name).dia22;
+        updateDailySimulator(currentDaily);
+        render();
+      };
+
+      sel.addEventListener("change", (e) => setSeller(e.target.value));
+      pills.addEventListener("click", (e) => {
+        const btn = e.target.closest(".pill");
+        if (btn) setSeller(btn.dataset.seller);
+      });
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        searchTerm = e.target.value.trim().toLowerCase();
+        renderTableAndChart();
+      });
+      document.querySelectorAll("th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (sortKey === key) sortAsc = !sortAsc;
+          else { sortKey = key; sortAsc = key === "name" || key === "rank"; }
+          renderTableAndChart();
+        });
+      });
+
+      const slider = document.getElementById("dailySlider");
+      const input = document.getElementById("dailyInput");
+      slider.addEventListener("input", (e) => updateDailySimulator(Number(e.target.value)));
+      input.addEventListener("input", (e) => updateDailySimulator(Number(e.target.value) || 0));
+    }
+
+    function updateDailySimulator(val) {
+      document.getElementById("dailySlider").value = Math.min(150000, Math.max(0, val));
+      document.getElementById("dailyInput").value = val;
+      const pct = (val / DAILY_GOAL) * 100;
+      const diff = val - DAILY_GOAL;
+      document.getElementById("dailyValue").textContent = fmtBRL(val);
+      document.getElementById("dailyMetaLabel").textContent =
+        `Meta diária: ${fmtBRL(DAILY_GOAL)} • Saldo: ${diff >= 0 ? "+" : ""}${fmtBRL(diff)}`;
+      document.getElementById("dailyPctText").textContent = `${pct.toFixed(2)}%`;
+
+      const bar = document.getElementById("dailyBar");
+      bar.style.width = `${Math.min(100, pct)}%`;
+      bar.style.background = colorByPct(pct);
+
+      const badge = document.getElementById("dailyStatusBadge");
+      badge.className = "badge " + (pct >= 100 ? "ok" : pct >= 75 ? "warn" : "bad");
+      badge.textContent = pct >= 100 ? "Meta diária batida" : pct >= 75 ? "Próximo da meta diária" : "Abaixo da meta diária";
+    }
+
+    function renderGoals() {
+      const grid = document.getElementById("goalsGrid");
+      grid.innerHTML = STORE_GOALS.map(g => {
+        const pct = (TOTAL_STORE / g.value) * 100;
+        const falta = Math.max(0, g.value - TOTAL_STORE);
+        return `
+          <div class="card">
+            <div class="card-title">${g.label} (${(g.value / 1e6).toFixed(1)}M)</div>
+            <div class="kpi-value">${pct.toFixed(2)}%</div>
+            <div class="kpi-sub">Falta: ${fmtBRL(falta)}</div>
+            <div class="bar-wrap">
+              <div class="bar-header"><span>${fmtBRL(TOTAL_STORE)}</span><span>${fmtBRL(g.value)}</span></div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${Math.min(100, pct)}%; background:${colorByPct(pct)}"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderKPIs() {
+      const isAll = selectedSeller === "ALL";
+      const s = isAll ? null : SELLERS.find(x => x.name === selectedSeller);
+      const realizado = isAll ? TOTAL_STORE : s.realizado;
+      const meta = isAll ? TOTAL_META : s.meta;
+      const falta = Math.max(0, meta - realizado);
+      const pct = (realizado / meta) * 100;
+      const dia22 = isAll ? TOTAL_DIA22 : s.dia22;
+      const share = (realizado / TOTAL_STORE) * 100;
+
+      document.getElementById("kpiRealizado").textContent = fmtBRL(realizado);
+      document.getElementById("kpiMetaInd").textContent = `Meta individual: ${fmtBRL(meta)}`;
+      document.getElementById("kpiFalta").textContent = fmtBRL(falta);
+      document.getElementById("kpiRitmo").textContent = `Ritmo: ${pct.toFixed(2)}%`;
+      document.getElementById("kpiDia22").textContent = fmtBRL(dia22);
+      document.getElementById("kpiShare").textContent = `Participação na loja: ${share.toFixed(1)}%`;
+      document.getElementById("contextSubtitle").textContent = isAll
+        ? "Visão consolidada da loja até o Dia 22 • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)"
+        : `Foco individual: ${s.name} • Participação de ${share.toFixed(1)}% no faturamento da loja`;
+    }
+
+    function renderTableAndChart() {
+      const filtered = SELLERS.filter(s => s.name.toLowerCase().includes(searchTerm));
+      const sorted = [...filtered].sort((a, b) => {
+        const va = a[sortKey], vb = b[sortKey];
+        if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      document.getElementById("chartList").innerHTML = [...SELLERS]
+        .sort((a, b) => b.realizado - a.realizado)
+        .map(s => `
+          <div class="chart-row" onclick="document.getElementById('sellerSelect').value='${s.name}'; document.getElementById('sellerSelect').dispatchEvent(new Event('change'));">
+            <div class="chart-name">${s.name}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></div>
+            </div>
+            <div class="chart-val">${fmtBRL(s.realizado)} (${s.pct.toFixed(0)}%)</div>
+          </div>
+        `).join("");
+
+      document.getElementById("tableBody").innerHTML = sorted.map(s => `
+        <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" onclick="document.getElementById('sellerSelect').value='${s.name}'; document.getElementById('sellerSelect').dispatchEvent(new Event('change'));">
+          <td>${s.rank}</td>
+          <td><strong>${s.name}</strong></td>
+          <td class="num">${fmtBRL(s.realizado)}</td>
+          <td class="num">${fmtBRL(s.meta)}</td>
+          <td class="num">
+            <span class="mini-bar"><span class="mini-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></span></span>
+            ${s.pct.toFixed(2)}%
+          </td>
+          <td class="num">${fmtBRL(s.falta)}</td>
+          <td class="num">${fmtBRL(s.dia22)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function render() {
+      renderGoals();
+      renderKPIs();
+      renderTableAndChart();
+    }
+
+    initControls();
+    updateDailySimulator(TOTAL_DIA22);
+    render();
+  </script>
+</body>
+</html>
