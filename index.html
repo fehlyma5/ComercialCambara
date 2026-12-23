@@ -93,8 +93,60 @@
     tr.clickable { cursor: pointer; }
     tr.clickable:hover { background: rgba(255,255,255,0.04); }
     tr.selected { background: rgba(56, 189, 248, 0.12); }
-    .mini-bar { width: 90px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .mini-fill { height: 100%; border-radius: 999px; }
+    .ritmo-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .mini-bar {
+      width: 96px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .mini-fill {
+      display: block; /* Corrige a barra invisível na 1ª foto */
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pct-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 62px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+    }
+
+    .pct-pill.ok {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .pct-pill.warn {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .pct-pill.bad {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -136,7 +188,7 @@
             <div class="bar-fill" id="dailyBar"></div>
           </div>
           <div class="kpi-sub" style="margin-top:8px">
-            Simule o valor vendido no dia para testar o impacto frente à referência de R$ 70.833,00.
+            O valor vendido no dia para testar o impacto frente à referência de R$ 70.833,00.
           </div>
         </div>
       </div>
@@ -225,7 +277,18 @@
     let sortAsc = false;
 
     const fmtBRL = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const fmtPctBR = (p) => `${p.toFixed(2).replace(".", ",")}%`;
     const colorByPct = (p) => p >= 80 ? "var(--green)" : p >= 50 ? "var(--amber)" : "var(--red)";
+    const pillClassByPct = (p) => p >= 80 ? "ok" : p >= 50 ? "warn" : "bad";
+
+    function selectSeller(name) {
+      selectedSeller = name;
+      document.getElementById("sellerSelect").value = name;
+      document.querySelectorAll(".pill").forEach(p => p.classList.toggle("active", p.dataset.seller === name));
+      const currentDaily = name === "ALL" ? TOTAL_DIA22 : SELLERS.find(x => x.name === name).dia22;
+      updateDailySimulator(currentDaily);
+      render();
+    }
 
     function initControls() {
       const sel = document.getElementById("sellerSelect");
@@ -240,19 +303,10 @@
         sel.appendChild(opt);
       });
 
-      const setSeller = (name) => {
-        selectedSeller = name;
-        sel.value = name;
-        document.querySelectorAll(".pill").forEach(p => p.classList.toggle("active", p.dataset.seller === name));
-        const currentDaily = name === "ALL" ? TOTAL_DIA22 : SELLERS.find(x => x.name === name).dia22;
-        updateDailySimulator(currentDaily);
-        render();
-      };
-
-      sel.addEventListener("change", (e) => setSeller(e.target.value));
+      sel.addEventListener("change", (e) => selectSeller(e.target.value));
       pills.addEventListener("click", (e) => {
         const btn = e.target.closest(".pill");
-        if (btn) setSeller(btn.dataset.seller);
+        if (btn) selectSeller(btn.dataset.seller);
       });
       document.getElementById("searchInput").addEventListener("input", (e) => {
         searchTerm = e.target.value.trim().toLowerCase();
@@ -281,7 +335,7 @@
       document.getElementById("dailyValue").textContent = fmtBRL(val);
       document.getElementById("dailyMetaLabel").textContent =
         `Meta diária: ${fmtBRL(DAILY_GOAL)} • Saldo: ${diff >= 0 ? "+" : ""}${fmtBRL(diff)}`;
-      document.getElementById("dailyPctText").textContent = `${pct.toFixed(2)}%`;
+      document.getElementById("dailyPctText").textContent = fmtPctBR(pct);
 
       const bar = document.getElementById("dailyBar");
       bar.style.width = `${Math.min(100, pct)}%`;
@@ -300,7 +354,7 @@
         return `
           <div class="card">
             <div class="card-title">${g.label} (${(g.value / 1e6).toFixed(1)}M)</div>
-            <div class="kpi-value">${pct.toFixed(2)}%</div>
+            <div class="kpi-value">${fmtPctBR(pct)}</div>
             <div class="kpi-sub">Falta: ${fmtBRL(falta)}</div>
             <div class="bar-wrap">
               <div class="bar-header"><span>${fmtBRL(TOTAL_STORE)}</span><span>${fmtBRL(g.value)}</span></div>
@@ -326,12 +380,12 @@
       document.getElementById("kpiRealizado").textContent = fmtBRL(realizado);
       document.getElementById("kpiMetaInd").textContent = `Meta individual: ${fmtBRL(meta)}`;
       document.getElementById("kpiFalta").textContent = fmtBRL(falta);
-      document.getElementById("kpiRitmo").textContent = `Ritmo: ${pct.toFixed(2)}%`;
+      document.getElementById("kpiRitmo").textContent = `Ritmo: ${fmtPctBR(pct)}`;
       document.getElementById("kpiDia22").textContent = fmtBRL(dia22);
-      document.getElementById("kpiShare").textContent = `Participação na loja: ${share.toFixed(1)}%`;
+      document.getElementById("kpiShare").textContent = `Participação na loja: ${share.toFixed(1).replace(".", ",")}%`;
       document.getElementById("contextSubtitle").textContent = isAll
         ? "Visão consolidada da loja até o Dia 22 • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)"
-        : `Foco individual: ${s.name} • Participação de ${share.toFixed(1)}% no faturamento da loja`;
+        : `Foco individual: ${s.name} • Participação de ${share.toFixed(1).replace(".", ",")}% no faturamento da loja`;
     }
 
     function renderTableAndChart() {
@@ -342,10 +396,11 @@
         return sortAsc ? va - vb : vb - va;
       });
 
-      document.getElementById("chartList").innerHTML = [...SELLERS]
+      const chartEl = document.getElementById("chartList");
+      chartEl.innerHTML = [...SELLERS]
         .sort((a, b) => b.realizado - a.realizado)
         .map(s => `
-          <div class="chart-row" onclick="document.getElementById('sellerSelect').value='${s.name}'; document.getElementById('sellerSelect').dispatchEvent(new Event('change'));">
+          <div class="chart-row" data-seller="${s.name}">
             <div class="chart-name">${s.name}</div>
             <div class="bar-track">
               <div class="bar-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></div>
@@ -354,20 +409,32 @@
           </div>
         `).join("");
 
-      document.getElementById("tableBody").innerHTML = sorted.map(s => `
-        <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" onclick="document.getElementById('sellerSelect').value='${s.name}'; document.getElementById('sellerSelect').dispatchEvent(new Event('change'));">
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = sorted.map(s => `
+        <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" data-seller="${s.name}">
           <td>${s.rank}</td>
           <td><strong>${s.name}</strong></td>
           <td class="num">${fmtBRL(s.realizado)}</td>
           <td class="num">${fmtBRL(s.meta)}</td>
           <td class="num">
-            <span class="mini-bar"><span class="mini-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></span></span>
-            ${s.pct.toFixed(2)}%
+            <div class="ritmo-cell">
+              <span class="mini-bar">
+                <span class="mini-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></span>
+              </span>
+              <span class="pct-pill ${pillClassByPct(s.pct)}">${fmtPctBR(s.pct)}</span>
+            </div>
           </td>
           <td class="num">${fmtBRL(s.falta)}</td>
           <td class="num">${fmtBRL(s.dia22)}</td>
         </tr>
       `).join("");
+
+      chartEl.querySelectorAll(".chart-row").forEach(row => {
+        row.addEventListener("click", () => selectSeller(row.dataset.seller));
+      });
+      tbody.querySelectorAll("tr.clickable").forEach(tr => {
+        tr.addEventListener("click", () => selectSeller(tr.dataset.seller));
+      });
     }
 
     function render() {
