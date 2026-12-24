@@ -238,13 +238,15 @@
     </section>
   </div>
 
-  <script>
+ <script>
     const DAILY_GOAL = 70833;
     const STORE_GOALS = [
       { label: "Meta Mínima", value: 1500000 },
       { label: "Meta Média", value: 1700000 },
       { label: "Meta Alvo", value: 2000000 }
     ];
+
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRJ2G_6PskA_WAu_OhKsSFn2ktCk2PNYTq9uvawZNM3jdm7bKzhgJbx8nTF6cHMKg/pub?output=csv";
 
     const SELLERS = [
       { name: "Raiellen", realizado: 204995, meta: 225000, dia22: 15400 },
@@ -263,10 +265,11 @@
     ].map((s, i) => ({
       ...s,
       rank: i + 1,
-      pct: (s.realizado / s.meta) * 100,
+      pct: s.meta ? (s.realizado / s.meta) * 100 : 0,
       falta: Math.max(0, s.meta - s.realizado)
     }));
 
+    let DIA_REFERENCIA = 22;
     let TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
     let TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
     let TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
@@ -285,7 +288,8 @@
       selectedSeller = name;
       document.getElementById("sellerSelect").value = name;
       document.querySelectorAll(".pill").forEach(p => p.classList.toggle("active", p.dataset.seller === name));
-      const currentDaily = name === "ALL" ? TOTAL_DIA22 : SELLERS.find(x => x.name === name).dia22;
+      const found = SELLERS.find(x => x.name === name);
+      const currentDaily = name === "ALL" ? TOTAL_DIA22 : (found ? found.dia22 : 0);
       updateDailySimulator(currentDaily);
       render();
     }
@@ -296,6 +300,7 @@
       pills.innerHTML = `<button class="pill active" data-seller="ALL">Todos (Loja)</button>` +
         SELLERS.map(s => `<button class="pill" data-seller="${s.name}">${s.name}</button>`).join("");
 
+      sel.innerHTML = `<option value="ALL">Todos os vendedores (Loja)</option>`;
       SELLERS.forEach(s => {
         const opt = document.createElement("option");
         opt.value = s.name;
@@ -370,40 +375,62 @@
     function renderKPIs() {
       const isAll = selectedSeller === "ALL";
       const s = isAll ? null : SELLERS.find(x => x.name === selectedSeller);
-      const realizado = isAll ? TOTAL_STORE : s.realizado;
-      const meta = isAll ? TOTAL_META : s.meta;
+      const realizado = isAll ? TOTAL_STORE : (s ? s.realizado : 0);
+      const meta = isAll ? TOTAL_META : (s ? s.meta : 1);
       const falta = Math.max(0, meta - realizado);
-      const pct = (realizado / meta) * 100;
-      const dia22 = isAll ? TOTAL_DIA22 : s.dia22;
-      const share = (realizado / TOTAL_STORE) * 100;
+      const pct = meta ? (realizado / meta) * 100 : 0;
+      const diaAtual = isAll ? TOTAL_DIA22 : (s ? s.dia22 : 0);
+      const share = TOTAL_STORE ? (realizado / TOTAL_STORE) * 100 : 0;
 
       document.getElementById("kpiRealizado").textContent = fmtBRL(realizado);
       document.getElementById("kpiMetaInd").textContent = `Meta individual: ${fmtBRL(meta)}`;
       document.getElementById("kpiFalta").textContent = fmtBRL(falta);
       document.getElementById("kpiRitmo").textContent = `Ritmo: ${fmtPctBR(pct)}`;
-      document.getElementById("kpiDia22").textContent = fmtBRL(dia22);
+      document.getElementById("kpiDia22").textContent = fmtBRL(diaAtual);
       document.getElementById("kpiShare").textContent = `Participação na loja: ${share.toFixed(1).replace(".", ",")}%`;
-      
+
       const labelDia = document.querySelector("#kpiDia22")?.closest(".card")?.querySelector(".card-title");
       if (labelDia) labelDia.textContent = `VENDA NO DIA ${DIA_REFERENCIA}`;
 
       document.getElementById("contextSubtitle").textContent = isAll
         ? `Visão consolidada da loja até o Dia ${DIA_REFERENCIA} • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)`
-        : `Foco individual: ${s.name} • Participação de ${share.toFixed(1).replace(".", ",")}% no faturamento da loja`;
+        : `Foco individual: ${s?.name || ""} • Participação de ${share.toFixed(1).replace(".", ",")}% no faturamento da loja`;
     }
 
-      function renderTable(list = SELLERS) {
-        const filtered = list.filter(s => s.name.toLowerCase().includes(searchTerm));
-        const sorted = [...filtered].sort((a, b) => {
-          const va = a[sortKey], vb = b[sortKey];
-          if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
-          return sortAsc ? va - vb : vb - va;
+    function renderTableAndChart() {
+      const filtered = SELLERS.filter(s => s.name.toLowerCase().includes(searchTerm));
+      const sorted = [...filtered].sort((a, b) => {
+        const va = a[sortKey], vb = b[sortKey];
+        if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      const thDia = document.getElementById("thDiaAtual");
+      if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
+
+      const chartEl = document.getElementById("chartList");
+      if (chartEl) {
+        chartEl.innerHTML = sorted.map(s => {
+          const pct = s.meta ? Math.min(100, (s.realizado / s.meta) * 100) : 0;
+          const active = selectedSeller === s.name ? "style='background:rgba(56,189,248,0.12)'" : "";
+          return `
+            <div class="chart-row" data-seller="${s.name}" ${active}>
+              <div class="chart-name">${s.name}</div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%; background:${colorByPct(s.pct)}"></div>
+              </div>
+              <div class="chart-val">${fmtBRL(s.realizado)} (${Math.round(s.pct)}%)</div>
+            </div>
+          `;
+        }).join("");
+
+        chartEl.querySelectorAll(".chart-row").forEach(row => {
+          row.addEventListener("click", () => selectSeller(row.dataset.seller));
         });
+      }
 
-        const thDia = document.getElementById("thDiaAtual");
-        if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
-
-        const tbody = document.getElementById("tableBody");
+      const tbody = document.getElementById("tableBody");
+      if (tbody) {
         tbody.innerHTML = sorted.map(s => `
           <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" data-seller="${s.name}">
             <td>${s.rank}</td>
@@ -413,7 +440,7 @@
             <td class="num">
               <div class="ritmo-cell">
                 <span class="mini-bar">
-                  <span class="mini-fill" style="width:${Math.min(100, s.pct)}%;"></span>
+                  <span class="mini-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></span>
                 </span>
                 <span class="pct-pill ${pillClassByPct(s.pct)}">${fmtPctBR(s.pct)}</span>
               </div>
@@ -422,15 +449,12 @@
             <td class="num">${fmtBRL(s.dia22)}</td>
           </tr>
         `).join("");
-      }
 
-      chartEl.querySelectorAll(".chart-row").forEach(row => {
-        row.addEventListener("click", () => selectSeller(row.dataset.seller));
-      });
-      tbody.querySelectorAll("tr.clickable").forEach(tr => {
-        tr.addEventListener("click", () => selectSeller(tr.dataset.seller));
-      });
-  
+        tbody.querySelectorAll("tr.clickable").forEach(tr => {
+          tr.addEventListener("click", () => selectSeller(tr.dataset.seller));
+        });
+      }
+    }
 
     function render() {
       renderGoals();
@@ -438,98 +462,91 @@
       renderTableAndChart();
     }
 
+    function parseCSVLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          result.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    const toNum = (s) =>
+      Number((s || "0").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0;
+
+    async function carregarDaPlanilha() {
+      try {
+        const resp = await fetch(SHEET_CSV_URL + "&t=" + Date.now());
+        const csv = await resp.text();
+        const linhas = csv.trim().split(/\r?\n/);
+        if (!linhas.length) return;
+
+        const headerCols = parseCSVLine(linhas[0]);
+        const matchDia = (headerCols[3] || "").match(/(\d+)/);
+        if (matchDia) DIA_REFERENCIA = Number(matchDia[1]);
+
+        const NOMES_VALIDOS = new Set([
+          "raiellen", "lucas", "eduarda", "raquel", "jose", "daniele",
+          "alysson", "nayane", "carla", "joao", "sara", "ygor", "arao"
+        ]);
+
+        const novos = [];
+        for (const linha of linhas.slice(1)) {
+          if (!linha.trim()) continue;
+          const cols = parseCSVLine(linha);
+          const name = (cols[0] || "").replace(/^"|"$/g, "").trim();
+          if (!NOMES_VALIDOS.has(name.toLowerCase())) continue;
+
+          const realizado = toNum(cols[1]);
+          const meta = toNum(cols[2]);
+          const diaAtual = toNum(cols[3]);
+
+          novos.push({
+            name,
+            realizado,
+            meta,
+            dia22: diaAtual,
+            rank: novos.length + 1,
+            pct: meta ? (realizado / meta) * 100 : 0,
+            falta: Math.max(0, meta - realizado)
+          });
+        }
+
+        if (!novos.length) {
+          console.warn("Nenhum vendedor válido encontrado no CSV; mantendo dados locais.");
+          return;
+        }
+
+        SELLERS.length = 0;
+        SELLERS.push(...novos);
+
+        TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
+        TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
+        TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+
+        initControls();
+        updateDailySimulator(selectedSeller === "ALL" ? TOTAL_DIA22 : (SELLERS.find(x => x.name === selectedSeller)?.dia22 || 0));
+        render();
+      } catch (e) {
+        console.error("Erro ao ler planilha, usando dados locais:", e);
+      }
+    }
+
     initControls();
     updateDailySimulator(TOTAL_DIA22);
-    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRJ2G_6PskA_WAu_OhKsSFn2ktCk2PNYTq9uvawZNM3jdm7bKzhgJbx8nTF6cHMKg/pub?output=csv";
-
-function parseCSVLine(line) {
-  const result = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if (ch === "," && !inQuotes) {
-      result.push(current.trim());
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  result.push(current.trim());
-  return result;
-}
-
-const toNum = (s) =>
-  Number((s || "0").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0;
-
-async function carregarDaPlanilha() {
-  try {
-    const resp = await fetch(SHEET_CSV_URL + "&t=" + Date.now());
-    const csv = await resp.text();
-    const linhas = csv.trim().split(/\r?\n/).slice(1); // ignora cabeçalho
-
-    // Lista dos 13 vendedores válidos (evita ler linhas de "Ritmo", "Total", etc.)
-    const NOMES_VALIDOS = new Set([
-      "raiellen", "lucas", "eduarda", "raquel", "jose", "daniele",
-      "alysson", "nayane", "carla", "joao", "sara", "ygor", "arao"
-    ]);
-
-    const novos = [];
-    for (const linha of linhas) {
-      if (!linha.trim()) continue;
-      const cols = parseCSVLine(linha);
-      const name = (cols[0] || "").replace(/^"|"$/g, "").trim();
-
-      // Filtra apenas linhas de vendedores reais
-      if (!NOMES_VALIDOS.has(name.toLowerCase())) continue;
-
-      const realizado = toNum(cols[1]);
-      const meta = toNum(cols[2]);
-      const dia22 = toNum(cols[3]);
-
-      novos.push({
-        name,
-        realizado,
-        meta,
-        dia22,
-        rank: novos.length + 1,
-        pct: meta ? (realizado / meta) * 100 : 0,
-        falta: Math.max(0, meta - realizado)
-      });
-    }
-
-    if (novos.length === 0) {
-      console.warn("Nenhum vendedor válido encontrado no CSV; mantendo dados locais.");
-      return;
-    }
-
-    SELLERS.length = 0;
-    SELLERS.push(...novos);
-
-    TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
-    TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
-    TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
-    updateDailySimulator(TOTAL_DIA22);
     render();
-  } catch (e) {
-    console.error("Erro ao ler planilha, usando dados locais:", e);
-  }
-}
-
-carregarDaPlanilha();
-    let DIA_REFERENCIA = 22; // atualize para 23 ao ler o CSV (ou extraia da planilha)
-
-    // Dentro de carregarDaPlanilha(), após atualizar SELLERS:
-    TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
-    TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
-    TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
-    DIA_REFERENCIA = 23; // ou o dia vigente configurado
-
-    updateDailySimulator(TOTAL_DIA22);
-    render();
+    carregarDaPlanilha();
   </script>
 </body>
 </html>
