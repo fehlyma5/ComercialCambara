@@ -267,9 +267,9 @@
       falta: Math.max(0, s.meta - s.realizado)
     }));
 
-    const TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
-    const TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
-    const TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+    let TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
+    let TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
+    let TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
 
     let selectedSeller = "ALL";
     let searchTerm = "";
@@ -445,7 +445,46 @@
 
     initControls();
     updateDailySimulator(TOTAL_DIA22);
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRJ2G_6PskA_WAu_OhKsSFn2ktCk2PNYTq9uvawZNM3jdm7bKzhgJbx8nTF6cHMKg/pub?output=csv";
+
+async function carregarDaPlanilha() {
+  try {
+    const resp = await fetch(SHEET_CSV_URL + "&t=" + Date.now());
+    const csv = await resp.text();
+    const linhas = csv.trim().split(/\r?\n/).slice(1); // ignora cabeçalho
+
+    // Exemplo assumindo colunas: Vendedor, Realizado, Meta, DiaAtual
+    const novos = linhas.map((linha, i) => {
+      const [name, realStr, metaStr, diaStr] = linha.split(",");
+      const toNum = (s) => Number((s || "0").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0;
+      const realizado = toNum(realStr);
+      const meta = toNum(metaStr);
+      return {
+        name: name.trim(),
+        realizado,
+        meta,
+        dia22: toNum(diaStr),
+        rank: i + 1,
+        pct: meta ? (realizado / meta) * 100 : 0,
+        falta: Math.max(0, meta - realizado)
+      };
+    });
+
+    // Atualiza variáveis globais e re-renderiza
+    SELLERS.length = 0;
+    SELLERS.push(...novos);
     render();
+  } catch (e) {
+    console.error("Erro ao ler planilha, usando dados locais:", e);
+  }
+}
+
+carregarDaPlanilha();
+    TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
+    TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
+    TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+    updateDailySimulator(TOTAL_DIA22);
+render();
   </script>
 </body>
 </html>
