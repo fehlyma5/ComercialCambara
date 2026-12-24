@@ -383,8 +383,12 @@
       document.getElementById("kpiRitmo").textContent = `Ritmo: ${fmtPctBR(pct)}`;
       document.getElementById("kpiDia22").textContent = fmtBRL(dia22);
       document.getElementById("kpiShare").textContent = `Participação na loja: ${share.toFixed(1).replace(".", ",")}%`;
+      
+      const labelDia = document.querySelector("#kpiDia22")?.closest(".card")?.querySelector(".card-title");
+      if (labelDia) labelDia.textContent = `VENDA NO DIA ${DIA_REFERENCIA}`;
+
       document.getElementById("contextSubtitle").textContent = isAll
-        ? "Visão consolidada da loja até o Dia 22 • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)"
+        ? `Visão consolidada da loja até o Dia ${DIA_REFERENCIA} • Metas: 1,5M (mínima), 1,7M (média) e 2,0M (alvo)`
         : `Foco individual: ${s.name} • Participação de ${share.toFixed(1).replace(".", ",")}% no faturamento da loja`;
     }
 
@@ -525,11 +529,16 @@ async function carregarDaPlanilha() {
 }
 
 carregarDaPlanilha();
+    let DIA_REFERENCIA = 22; // atualize para 23 ao ler o CSV (ou extraia da planilha)
+
+    // Dentro de carregarDaPlanilha(), após atualizar SELLERS:
     TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
     TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
     TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+    DIA_REFERENCIA = 23; // ou o dia vigente configurado
+
     updateDailySimulator(TOTAL_DIA22);
-render();
+    render();
   </script>
 </body>
 </html>
