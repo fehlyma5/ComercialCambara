@@ -392,53 +392,37 @@
         : `Foco individual: ${s.name} • Participação de ${share.toFixed(1).replace(".", ",")}% no faturamento da loja`;
     }
 
-    function renderTableAndChart() {
-      const filtered = SELLERS.filter(s => s.name.toLowerCase().includes(searchTerm));
-      const sorted = [...filtered].sort((a, b) => {
-        const va = a[sortKey], vb = b[sortKey];
-        if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
-        return sortAsc ? va - vb : vb - va;
-      });
+      function renderTable(list = SELLERS) {
+        const filtered = list.filter(s => s.name.toLowerCase().includes(searchTerm));
+        const sorted = [...filtered].sort((a, b) => {
+          const va = a[sortKey], vb = b[sortKey];
+          if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+          return sortAsc ? va - vb : vb - va;
+        });
 
-      const thDia = document.getElementById("thDiaAtual");
-      if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
+        const thDia = document.getElementById("thDiaAtual");
+        if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
 
-      // Se tiveres outra subfunção (ex.: renderTable(sorted)), passa `sorted` por parâmetro
-      renderTableRows(sorted);
-    }
-
-      const chartEl = document.getElementById("chartList");
-      chartEl.innerHTML = [...SELLERS]
-        .sort((a, b) => b.realizado - a.realizado)
-        .map(s => `
-          <div class="chart-row" data-seller="${s.name}">
-            <div class="chart-name">${s.name}</div>
-            <div class="bar-track">
-              <div class="bar-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></div>
-            </div>
-            <div class="chart-val">${fmtBRL(s.realizado)} (${s.pct.toFixed(0)}%)</div>
-          </div>
+        const tbody = document.getElementById("tableBody");
+        tbody.innerHTML = sorted.map(s => `
+          <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" data-seller="${s.name}">
+            <td>${s.rank}</td>
+            <td><strong>${s.name}</strong></td>
+            <td class="num">${fmtBRL(s.realizado)}</td>
+            <td class="num">${fmtBRL(s.meta)}</td>
+            <td class="num">
+              <div class="ritmo-cell">
+                <span class="mini-bar">
+                  <span class="mini-fill" style="width:${Math.min(100, s.pct)}%;"></span>
+                </span>
+                <span class="pct-pill ${pillClassByPct(s.pct)}">${fmtPctBR(s.pct)}</span>
+              </div>
+            </td>
+            <td class="num">${fmtBRL(s.falta)}</td>
+            <td class="num">${fmtBRL(s.dia22)}</td>
+          </tr>
         `).join("");
-
-      const tbody = document.getElementById("tableBody");
-      tbody.innerHTML = sorted.map(s => `
-        <tr class="clickable ${selectedSeller === s.name ? "selected" : ""}" data-seller="${s.name}">
-          <td>${s.rank}</td>
-          <td><strong>${s.name}</strong></td>
-          <td class="num">${fmtBRL(s.realizado)}</td>
-          <td class="num">${fmtBRL(s.meta)}</td>
-          <td class="num">
-            <div class="ritmo-cell">
-              <span class="mini-bar">
-                <span class="mini-fill" style="width:${Math.min(100, s.pct)}%; background:${colorByPct(s.pct)}"></span>
-              </span>
-              <span class="pct-pill ${pillClassByPct(s.pct)}">${fmtPctBR(s.pct)}</span>
-            </div>
-          </td>
-          <td class="num">${fmtBRL(s.falta)}</td>
-          <td class="num">${fmtBRL(s.dia22)}</td>
-        </tr>
-      `).join("");
+      }
 
       chartEl.querySelectorAll(".chart-row").forEach(row => {
         row.addEventListener("click", () => selectSeller(row.dataset.seller));
