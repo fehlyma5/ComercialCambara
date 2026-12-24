@@ -447,32 +447,77 @@
     updateDailySimulator(TOTAL_DIA22);
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRJ2G_6PskA_WAu_OhKsSFn2ktCk2PNYTq9uvawZNM3jdm7bKzhgJbx8nTF6cHMKg/pub?output=csv";
 
+function parseCSVLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+const toNum = (s) =>
+  Number((s || "0").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0;
+
 async function carregarDaPlanilha() {
   try {
     const resp = await fetch(SHEET_CSV_URL + "&t=" + Date.now());
     const csv = await resp.text();
     const linhas = csv.trim().split(/\r?\n/).slice(1); // ignora cabeçalho
 
-    // Exemplo assumindo colunas: Vendedor, Realizado, Meta, DiaAtual
-    const novos = linhas.map((linha, i) => {
-      const [name, realStr, metaStr, diaStr] = linha.split(",");
-      const toNum = (s) => Number((s || "0").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0;
-      const realizado = toNum(realStr);
-      const meta = toNum(metaStr);
-      return {
-        name: name.trim(),
+    // Lista dos 13 vendedores válidos (evita ler linhas de "Ritmo", "Total", etc.)
+    const NOMES_VALIDOS = new Set([
+      "raiellen", "lucas", "eduarda", "raquel", "jose", "daniele",
+      "alysson", "nayane", "carla", "joao", "sara", "ygor", "arao"
+    ]);
+
+    const novos = [];
+    for (const linha of linhas) {
+      if (!linha.trim()) continue;
+      const cols = parseCSVLine(linha);
+      const name = (cols[0] || "").replace(/^"|"$/g, "").trim();
+
+      // Filtra apenas linhas de vendedores reais
+      if (!NOMES_VALIDOS.has(name.toLowerCase())) continue;
+
+      const realizado = toNum(cols[1]);
+      const meta = toNum(cols[2]);
+      const dia22 = toNum(cols[3]);
+
+      novos.push({
+        name,
         realizado,
         meta,
-        dia22: toNum(diaStr),
-        rank: i + 1,
+        dia22,
+        rank: novos.length + 1,
         pct: meta ? (realizado / meta) * 100 : 0,
         falta: Math.max(0, meta - realizado)
-      };
-    });
+      });
+    }
 
-    // Atualiza variáveis globais e re-renderiza
+    if (novos.length === 0) {
+      console.warn("Nenhum vendedor válido encontrado no CSV; mantendo dados locais.");
+      return;
+    }
+
     SELLERS.length = 0;
     SELLERS.push(...novos);
+
+    TOTAL_STORE = SELLERS.reduce((acc, s) => acc + s.realizado, 0);
+    TOTAL_META = SELLERS.reduce((acc, s) => acc + s.meta, 0);
+    TOTAL_DIA22 = SELLERS.reduce((acc, s) => acc + s.dia22, 0);
+    updateDailySimulator(TOTAL_DIA22);
     render();
   } catch (e) {
     console.error("Erro ao ler planilha, usando dados locais:", e);
