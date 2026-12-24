@@ -229,7 +229,7 @@
               <th class="num" data-sort="meta">Meta</th>
               <th class="num" data-sort="pct">Ritmo</th>
               <th class="num" data-sort="falta">Falta</th>
-              <th class="num" data-sort="dia22">Dia 22</th>
+              <th id="thDiaAtual">DIA 22</th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -400,6 +400,12 @@
         return sortAsc ? va - vb : vb - va;
       });
 
+      const thDia = document.getElementById("thDiaAtual");
+      if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
+
+      // restante do renderTableAndChart()...
+    }
+
       const chartEl = document.getElementById("chartList");
       chartEl.innerHTML = [...SELLERS]
         .sort((a, b) => b.realizado - a.realizado)
@@ -439,7 +445,7 @@
       tbody.querySelectorAll("tr.clickable").forEach(tr => {
         tr.addEventListener("click", () => selectSeller(tr.dataset.seller));
       });
-    }
+  
 
     function render() {
       renderGoals();
