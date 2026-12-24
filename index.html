@@ -403,6 +403,8 @@
       const thDia = document.getElementById("thDiaAtual");
       if (thDia) thDia.textContent = `DIA ${DIA_REFERENCIA}`;
 
+      // Se tiveres outra subfunção (ex.: renderTable(sorted)), passa `sorted` por parâmetro
+      renderTableRows(sorted);
     }
 
       const chartEl = document.getElementById("chartList");
